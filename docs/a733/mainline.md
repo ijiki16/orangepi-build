@@ -12,8 +12,8 @@ The current status, what can be done next and what is still unknown are in [stat
 
 | Repo | Branch | Contents |
 |---|---|---|
-| [ijiki16/orangepi4pro-linux](https://github.com/ijiki16/orangepi4pro-linux) | `rebase-7.4-rc3` | 57 patches on torvalds `666539eecdf4` (7.4-rc3+) in `kernel/patches/` |
-| [ijiki16/build](https://github.com/ijiki16/build) | `sun60iw2-mainline-edge` | Armbian `edge` branch: the same 57 patches plus one Armbian-only dts patch (0058) |
+| [ijiki16/orangepi4pro-linux](https://github.com/ijiki16/orangepi4pro-linux) | `rebase-7.4-rc3` | 59 patches on torvalds `666539eecdf4` (7.4-rc3+) in `kernel/patches/` |
+| [ijiki16/build](https://github.com/ijiki16/build) | `sun60iw2-mainline-edge` | Armbian `edge` branch: the same 59 patches plus one Armbian-only dts patch (0060) |
 | `~/code/linux-a733` (local) | `a733-rebased` | The kernel tree the patches are exported from |
 
 ## Building
@@ -146,7 +146,7 @@ In the order they appear on a new port.
 | U-Boot: `could not set bootargs FDT_ERR_NOSPACE` | The DTB has no free space | Pad the DTB |
 | Silence after `Starting kernel ...`, initrd moved to about `0x47e10000` | The initrd overwrote BL31 | `fdt_high`, `initrd_high`, and reserve BL31 in the dtsi |
 | `pll-ref` reads 22.15 MHz | The PLL input was modelled as 24 MHz | Feed `pll-ref` from a `dcxo` clock set to 26 MHz |
-| CPU clocks report 1776 MHz, but about 1010 MHz is measured | The CPU PLL driver reads mux value 3 as `pll-cpu-back`, and takes 24 MHz as the PLL input | **Not fixed yet.** See [vendor-sdk.md](vendor-sdk.md#cpu-clock-why-mainline-reports-1776-mhz) |
+| CPU clocks report 1776 MHz, but about 1012 MHz is measured | The CPU PLL driver read mux value 3 as `pll-cpu-back`, and took 24 MHz as the PLL input | Patches 0058 and 0059. See [vendor-sdk.md](vendor-sdk.md#cpu-clock-why-mainline-reports-1776-mhz) |
 
 Do not set `osc24M` to 26 MHz. The module clock source named `osc24M` is `SYS_CLK24M`, which stays at 24 MHz (A733 manual, `SMHC0_CLK_REG`). Only `pll-ref`, the CPU PLLs and the RTC's `hosc` input use the crystal.
 
@@ -177,7 +177,7 @@ GMAC registers read `0xffff` while the interface is down, because its clocks are
 
 | | PR #10712 | This port |
 |---|---|---|
-| Kernel | 7.2.7 + 56 patches | 7.4-rc3+ + 57 patches |
+| Kernel | 7.2.7 + 56 patches | 7.4-rc3+ + 59 patches |
 | Boot chain | Mainline U-Boot v2026.07 and TF-A | Vendor boot0, U-Boot 2018 and BL31 |
 | Reported working | Gigabit Ethernet, Wi-Fi/BT, USB3, HDMI through simplefb, NPU, SPI-NOR | SD, NVMe detection, Ethernet at 100 Mb/s, PMIC, HDMI, Wi-Fi, Bluetooth |
 

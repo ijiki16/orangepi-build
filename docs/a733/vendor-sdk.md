@@ -81,11 +81,11 @@ What V1.00 of the manual changes for us: **the lowest CPU PLL frequency is now 6
 
 ## Facts it settled for the Orange Pi 4 Pro
 
-Found by comparing the SDK source, the A733 manual and our [vendor image dump](../../../a733-docs/vendor-image-dump/README.md). **None of the fixes below has been tested on hardware.**
+Found by comparing the SDK source, the A733 manual and our [vendor image dump](../../../a733-docs/vendor-image-dump/README.md). The CPU clock fix and the voltage grade are confirmed on the board; the rest has not been tested on hardware.
 
 ### CPU clock: why mainline reports 1776 MHz
 
-`ccu-sun60i-a733-cpupll.c` has two mistakes:
+**Fixed on 2026-12-20** (kernel patches 0058 and 0059): the clocks now report 1014 MHz, and 1011 to 1012 MHz is measured. `ccu-sun60i-a733-cpupll.c` had two mistakes:
 
 1. **Wrong parent list.** Register `0x101C` (and `0x201C`, `0x301C`) bits 26:24 select the CPU clock:
 
@@ -101,11 +101,11 @@ Found by comparing the SDK source, the A733 manual and our [vendor image dump](.
 
 Together they give the wrong number: `pll-cpu-back` has N = 74, and 24 × 74 = 1776. The vendor kernel shows the same PLL at 26 × 74 = 1924 MHz. The measured rate of about 1010 MHz fits a cluster PLL at 26 × 39 = 1014 MHz.
 
-To fix it:
+What the fix does, except the last point, which matters only once the rate is changed:
 - list six parents, in the order of the table
 - use `dcxo` as the input of all four PLLs, in the driver and in the `ccu_cpupll` node
 - add the P divider, bits 17:16 of the same register (1, 2 or 4)
-- limit N to 26–84 (little cores), 26–86 (big cores and DSU) and 49–96 (`pll-cpu-back`). These are the vendor driver's values for 26 MHz, and they respect the 650 MHz minimum. The vendor code sets `n.min` twice for `pll-cpu-back`; the second one is meant to be `n.max`
+- limit N to 26–86 (the vendor uses 84 for the little cores) and 49–96 (`pll-cpu-back`). These are the vendor driver's values for 26 MHz, and they respect the 650 MHz minimum. The vendor code sets `n.min` twice for `pll-cpu-back`; the second one is meant to be `n.max`
 - below 676 MHz, keep the PLL up and use the P divider (416 MHz = 832 / 2)
 
 ### Chip voltage grade
@@ -116,9 +116,9 @@ The vendor kernel reads a fuse byte, maps it to a grade, and adds `26m-` to the 
 |---|---|
 | Fuse | SID offset `0x24C`: bits 23:16, or bits 15:8 if those are zero |
 | Mapping | `0x04` → `vf0400`, `0x05` → `vf0500`, `0x14` → `vf0401`, `0x15` → `vf0501`; full list in `vf_mapping_table` |
-| Our chip | **`vf0500` or `vf0401`**, which have identical CPU tables |
+| Our chip | **`vf0500`**: the fuse reads `95 05 00 00` (read on the board on 2026-12-20; bits 23:16 are zero, bits 15:8 are `0x05`) |
 
-We have not read the fuse. The grade follows from the vendor dump: the vendor kernel ran the little cores at 950 mV, and of the four grades that fit its boot log, only these two use 950 mV.
+This agrees with the vendor dump, where the vendor kernel ran the little cores at 950 mV.
 
 Voltages for `26m-vf0500` and `26m-vf0401`, in mV:
 
@@ -133,10 +133,10 @@ Voltages for `26m-vf0500` and `26m-vf0401`, in mV:
 | 1950 | – | 970 |
 | 2002 | – | 1000 |
 
-Confirm the fuse on the board before using anything above 800 mV. On the mainline kernel, where the SID driver already skips the first `0x200` bytes, this should print it:
+Read the fuse on every other board before using anything above 800 mV; the grade differs between chips. On the mainline kernel the SID driver already skips the first `0x200` bytes:
 
 ```bash
-sudo hexdump -C -s 0x4c -n 4 /sys/bus/nvmem/devices/sunxi-sid0/nvmem   # byte 3 (backup), else byte 2: expect 05 or 14
+sudo od -A x -t x1 -j 0x4c -N 4 /sys/bus/nvmem/devices/sunxi-sid0/nvmem   # byte 3, or byte 2 if byte 3 is zero
 ```
 
 ### SD card at 1.8 V (UHS speeds)

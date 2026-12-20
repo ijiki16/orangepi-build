@@ -120,7 +120,7 @@ For a full image:
 | `Failed to reset the dma` | PHY `CLK_OUT` disabled | `motorcomm,clk-out-frequency-hz = <125000000>` |
 | Link up, RX stays near 0, no DHCP | RXC delay cleared by `phy-mode = "rgmii"` | `rgmii-id`, `rx-internal-delay-ps = <1900>`, `tx-internal-delay-ps = <150>` |
 | `pll-ref` reads 22.15 MHz | PLL input modelled as 24 MHz; the crystal is 26 MHz | `dcxo` clock at 26 MHz feeding `pll-ref` |
-| CPU clocks report 1776 MHz | CPU PLL driver reads mux value 3 as `pll-cpu-back` and assumes a 24 MHz input | six mux parents and a `dcxo` input; not applied yet, see vendor-sdk.md |
+| CPU clocks report 1776 MHz | CPU PLL driver reads mux value 3 as `pll-cpu-back` and assumes a 24 MHz input | six mux parents and a `dcxo` input (patches 0058 and 0059); should read 1014 MHz |
 
 ## Common mistakes
 
