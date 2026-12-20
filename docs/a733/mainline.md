@@ -6,34 +6,14 @@ Everything here applies to the **mainline kernel only**. The vendor 6.6 kernel t
 
 ## Status
 
-Tested on one Orange Pi 4 Pro (12 GB) running Armbian trixie `edge` from a 64 GB SD card.
-
-| Function | Status |
-|---|---|
-| Boot from SD through the vendor boot0 and U-Boot | Works |
-| Serial console (ttyS0, 115200) | Works |
-| NVMe (PCIe) | Detected; not used as rootfs in this setup |
-| Ethernet | Works at 100 Mb/s with a stable MAC address. **Gigabit is untested** (the switch offers 10/100 only) |
-| PMIC (AXP318W) | Works: the kernel powers the Ethernet PHY and SD card |
-| Clock rates | Correct: `pll-ref` 24 MHz, `pll-peri0` 2.4 GHz |
-| HDMI | Works at 1920x1080@60 with a framebuffer console |
-| Wi-Fi | Works: tested on a 5 GHz WPA2 network at about 80 Mb/s |
-| Bluetooth | Starts at boot and scans. **Pairing and audio are untested** |
-| USB | Works at USB 2.0 speed: the hub ports, the OTG port in host mode and the DWC3 port. USB 3.0 speed needs the combo PHY driver |
-| SPI-NOR flash | Works with DMA at 50 MHz, 6.2 MB/s. Kept read-only |
-| RTC and ADC | Work |
-| CPU frequency scaling | **Not enabled.** The CPU regulator is not identified; clocks report 1776 MHz |
-| GPU | **Disabled.** `powervr.ko` hangs the board on probe |
-| SD UHS speeds | Not available. The switchable SD I/O rail (vqmmc) is not described, so SD runs at 3.3 V, 50 MHz |
-
-The kernel packages were tested by installing them on a running board. The final `.img` built from the same tree has **not** been boot-tested from a fresh flash.
+The current status, what can be done next and what is still unknown are in [status.md](status.md).
 
 ## Where the code is
 
 | Repo | Branch | Contents |
 |---|---|---|
-| [ijiki16/orangepi4pro-linux](https://github.com/ijiki16/orangepi4pro-linux) | `rebase-7.4-rc3` | 50 patches on torvalds `666539eecdf4` (7.4-rc3+) in `kernel/patches/` |
-| [ijiki16/build](https://github.com/ijiki16/build) | `sun60iw2-mainline-edge` | Armbian `edge` branch: the 35 patches plus one Armbian-only dts patch |
+| [ijiki16/orangepi4pro-linux](https://github.com/ijiki16/orangepi4pro-linux) | `rebase-7.4-rc3` | 57 patches on torvalds `666539eecdf4` (7.4-rc3+) in `kernel/patches/` |
+| [ijiki16/build](https://github.com/ijiki16/build) | `sun60iw2-mainline-edge` | Armbian `edge` branch: the same 57 patches plus one Armbian-only dts patch (0058) |
 | `~/code/linux-a733` (local) | `a733-rebased` | The kernel tree the patches are exported from |
 
 ## Building
@@ -151,7 +131,8 @@ In the order they appear on a new port.
 | Symptom | Cause | Fix |
 |---|---|---|
 | `pin PF2 already requested by 2500000.serial` | The dtsi muxes UART0 onto SD pins | Delete `pinctrl-0` from `&uart0` |
-| RCU stall or soft lockup on CPU0 just after mmc0 probes | Interrupts from the card-detect pin PF6. The exact cause was not isolated | `broken-cd` |
+| RCU stall or soft lockup on CPU0 just after mmc0 probes | The pinctrl driver numbered the interrupt banks from PA, which the A733 does not have. The interrupt of bank PF was looked up in bank PE, so PF6 (card detect) was never acknowledged and fired forever | Patch 0055 (mainline `c91d61f68440`). Before that: `broken-cd` |
+| `Gave up waiting for root file system device`, and no `mmcblk` device for the SD card | Card detect has the wrong polarity, so the slot looks empty. The vendor dts has `GPIO_ACTIVE_LOW` **and** `cd-inverted`, which together mean active high | `cd-gpios` with `GPIO_ACTIVE_HIGH` (patch 0057) |
 | `no support for card's volts` | mmc0 has no `vmmc-supply` | Use PMIC `SWOUT2` |
 | Hard hang about 8 s into boot | udev autoloads `powervr.ko` | Set `&gpu { status = "disabled"; }` |
 | `MDIO device at address 1 is missing` | Three causes together: the glue register is lost, the PHY has no power, and the MDC is too fast | The next three rows |
@@ -165,8 +146,9 @@ In the order they appear on a new port.
 | U-Boot: `could not set bootargs FDT_ERR_NOSPACE` | The DTB has no free space | Pad the DTB |
 | Silence after `Starting kernel ...`, initrd moved to about `0x47e10000` | The initrd overwrote BL31 | `fdt_high`, `initrd_high`, and reserve BL31 in the dtsi |
 | `pll-ref` reads 22.15 MHz | The PLL input was modelled as 24 MHz | Feed `pll-ref` from a `dcxo` clock set to 26 MHz |
+| CPU clocks report 1776 MHz, but about 1010 MHz is measured | The CPU PLL driver reads mux value 3 as `pll-cpu-back`, and takes 24 MHz as the PLL input | **Not fixed yet.** See [vendor-sdk.md](vendor-sdk.md#cpu-clock-why-mainline-reports-1776-mhz) |
 
-Do not set `osc24M` to 26 MHz. The module clock source named `osc24M` is `SYS_CLK24M`, which stays at 24 MHz (A733 manual, `SMHC0_CLK_REG`). Only `pll-ref` and the RTC's `hosc` input use the crystal.
+Do not set `osc24M` to 26 MHz. The module clock source named `osc24M` is `SYS_CLK24M`, which stays at 24 MHz (A733 manual, `SMHC0_CLK_REG`). Only `pll-ref`, the CPU PLLs and the RTC's `hosc` input use the crystal.
 
 ## Debugging methods
 
@@ -195,7 +177,7 @@ GMAC registers read `0xffff` while the interface is down, because its clocks are
 
 | | PR #10712 | This port |
 |---|---|---|
-| Kernel | 7.2.7 + 56 patches | 7.4-rc3+ + 50 patches |
+| Kernel | 7.2.7 + 56 patches | 7.4-rc3+ + 57 patches |
 | Boot chain | Mainline U-Boot v2026.07 and TF-A | Vendor boot0, U-Boot 2018 and BL31 |
 | Reported working | Gigabit Ethernet, Wi-Fi/BT, USB3, HDMI through simplefb, NPU, SPI-NOR | SD, NVMe detection, Ethernet at 100 Mb/s, PMIC, HDMI, Wi-Fi, Bluetooth |
 
@@ -205,9 +187,4 @@ Both ports add an `edge` branch for `orangepi4pro` with the same file names, so 
 
 ## Open work
 
-- Boot-test a fresh flash of the final image.
-- Test gigabit Ethernet.
-- Move the Ethernet, SD and PMIC fixes from the SD dts into the board dts. The NVMe board dts still has the PA14 reset and no PMIC node.
-- Describe the SD I/O rail (vqmmc) to enable UHS speeds.
-- Test Bluetooth pairing and audio.
-- Remove the early-boot debug patches (0015–0017) from the series.
+See [status.md](status.md#next-steps).
