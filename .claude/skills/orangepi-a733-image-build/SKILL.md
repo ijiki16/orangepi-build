@@ -9,7 +9,7 @@ description: Use when building, debugging or checking orangepi-build images for 
 
 `orangepi-build` for sun60iw2 has several failure modes that **don't stop the build**: apt index rollbacks, skipped vendor packages, and a rootfs cache saved after a failed install. A green "Done building" therefore proves nothing. Every image is verified, and every warning in the log is traced, before the build is called done.
 
-Background: `docs/a733/building.md` covers each failure in depth, `docs/a733/gpu.md` covers the GPU stack and other boards, and `docs/a733/mainline.md` covers the mainline 7.4 port.
+Background: `docs/a733/building.md` covers each failure in depth, `docs/a733/gpu.md` covers the GPU stack and other boards, `docs/a733/mainline.md` covers the mainline 7.4 port, and `docs/a733/vendor-sdk.md` covers the second vendor SDK (Graperain GR-A733), the newest chip manuals, CPU voltages, SD 1.8 V switching, power rails and boot straps.
 
 ## Running a build
 
@@ -120,6 +120,7 @@ For a full image:
 | `Failed to reset the dma` | PHY `CLK_OUT` disabled | `motorcomm,clk-out-frequency-hz = <125000000>` |
 | Link up, RX stays near 0, no DHCP | RXC delay cleared by `phy-mode = "rgmii"` | `rgmii-id`, `rx-internal-delay-ps = <1900>`, `tx-internal-delay-ps = <150>` |
 | `pll-ref` reads 22.15 MHz | PLL input modelled as 24 MHz; the crystal is 26 MHz | `dcxo` clock at 26 MHz feeding `pll-ref` |
+| CPU clocks report 1776 MHz | CPU PLL driver reads mux value 3 as `pll-cpu-back` and assumes a 24 MHz input | six mux parents and a `dcxo` input; not applied yet, see vendor-sdk.md |
 
 ## Common mistakes
 
@@ -129,6 +130,8 @@ For a full image:
 - **Editing `sun60iw2.conf` while a build runs.** The running build already sourced it; stop the build, edit, restart.
 - **Saying "the GPU works" because `pvrsrvkm.ko` is present.** Without `rgx.fw.36.56.104.183` and the userspace libraries it does nothing.
 - **Assuming the card runs the newest build.** Read the running kernel first: `check-mainline-board.sh` fails on `dcxo rate` when an older kernel is booted.
-- **Setting `osc24M` to 26 MHz.** That clock is `SYS_CLK24M` and stays at 24 MHz. Only `pll-ref` and the RTC `hosc` use the crystal.
+- **Setting `osc24M` to 26 MHz.** That clock is `SYS_CLK24M` and stays at 24 MHz. Only `pll-ref`, the CPU PLLs and the RTC `hosc` use the crystal.
+- **Treating the Graperain SDK as newer or as an Orange Pi SDK.** Its BSP is from 2025-11, older than the Orange Pi tree, with the same GPU DDK. Its images and board device trees are for another board.
+- **Raising CPU voltage from the vendor table without reading the grade fuse.** Use the `26m-vf…` columns, and confirm the grade first (vendor-sdk.md).
 - **Mixing firmware.** The vendor stack uses `rgx.fw.*`; the open apercel driver uses `rogue_36.56.104.183_v1.fw`.
 - **Deleting root-owned files in `output/` or `external/cache`** with sudo (not available). Use `docker run --rm -v …:/x --entrypoint sh orangepi:latest -c 'rm …'`.

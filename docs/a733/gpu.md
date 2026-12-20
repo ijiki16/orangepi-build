@@ -42,6 +42,7 @@ The kernel driver and userspace versions must match exactly. Both are 24.2.66038
 | `orangepi-xunlong/linux-orangepi@orange-pi-6.6-sun60iw2` head `2ac08e8c7` (2026-09-17) | 24.2@6603887 |
 | `radxa/allwinner-bsp@cubie-aiot-v1.5.0` and `@main` | 24.2@6603887 |
 | Radxa `img-bxm-dkms` 0.1.0-3 (package contents) | 24.2@6603887 |
+| Graperain GR-A733 Linux SDK, files dated 2025-11-21 (checked 2026-12-20, see [vendor-sdk.md](vendor-sdk.md)) | 24.2@6603887 |
 | `radxa-pkg/aw-drivers-dkms` changelog | unreleased 1.4.9-1 only moves to cubie-aiot-v1.5.0 (still 24.2) |
 
 Imagination ships newer DDKs to other SoC vendors: TI went from 25.2 to 25.3 to 26.1 (proposed in meta-ti, 2026-06). They can't be mixed in here:
